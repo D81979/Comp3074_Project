@@ -9,6 +9,7 @@ import android.widget.CheckBox
 import android.widget.RatingBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
@@ -92,6 +93,7 @@ class DetailsActivity : AppCompatActivity() {
         val chkDone = findViewById<CheckBox>(R.id.chkDone)
         val btnMap = findViewById<MaterialButton>(R.id.btnMap)
         val btnDirections = findViewById<MaterialButton>(R.id.btnDirections)
+        val btnShare = findViewById<MaterialButton>(R.id.btnShare)
 
         // Wait until the saved point is loaded.
         txtTask.text = ""
@@ -99,6 +101,7 @@ class DetailsActivity : AppCompatActivity() {
         chkDone.isEnabled = false
         btnMap.isEnabled = false
         btnDirections.isEnabled = false
+        btnShare.isEnabled = false
 
         ratingBar.stepSize = 1f
         ratingBar.numStars = 5
@@ -138,6 +141,11 @@ class DetailsActivity : AppCompatActivity() {
             }
         }
 
+        btnShare.setOnClickListener {
+            val item = viewModel.state.value.item ?: return@setOnClickListener
+            showShareOptions(item)
+        }
+
         viewModel.loadPoint(pointId)
 
         lifecycleScope.launch {
@@ -163,6 +171,7 @@ class DetailsActivity : AppCompatActivity() {
                     chkDone.isEnabled = canEdit
                     btnMap.isEnabled = item != null
                     btnDirections.isEnabled = item != null
+                    btnShare.isEnabled = item != null
 
                     if (item != null) {
                         val point = item.point
@@ -200,6 +209,67 @@ class DetailsActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun showShareOptions(item: PointWithTags) {
+        AlertDialog.Builder(this)
+            .setTitle("Share this point")
+            .setItems(arrayOf("Email", "Facebook", "Twitter")) { _, which ->
+                when (which) {
+                    0 -> shareByEmail(item)
+                    1 -> shareOnFacebook(item)
+                    2 -> shareOnTwitter(item)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun shareText(item: PointWithTags): String {
+        val point = item.point
+        val tags = item.tags.joinToString(", ") { it.name }
+        val rating = point.rating ?: 0
+        return "Scavenger Hunt: ${point.name}\n" +
+                "Address: ${point.address}\n" +
+                "Task: ${point.task}\n" +
+                "Tags: $tags\n" +
+                "Rating: $rating/5"
+    }
+
+    private fun mapsLink(item: PointWithTags): String =
+        "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(item.point.address)
+
+    private fun shareByEmail(item: PointWithTags) {
+        // mailto: makes sure only email apps are offered
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
+            putExtra(Intent.EXTRA_SUBJECT, "Scavenger Hunt: ${item.point.name}")
+            putExtra(Intent.EXTRA_TEXT, shareText(item) + "\n" + mapsLink(item))
+        }
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No email app found", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun shareOnFacebook(item: PointWithTags) {
+        // Facebook only accepts a link, not free text
+        val url = "https://www.facebook.com/sharer/sharer.php?u=" + Uri.encode(mapsLink(item))
+        openInBrowser(url)
+    }
+
+    private fun shareOnTwitter(item: PointWithTags) {
+        val text = "Check out ${item.point.name} on our Scavenger Hunt! ${mapsLink(item)}"
+        val url = "https://twitter.com/intent/tweet?text=" + Uri.encode(text)
+        openInBrowser(url)
+    }
+
+    private fun openInBrowser(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No browser found", Toast.LENGTH_SHORT).show()
         }
     }
 }
