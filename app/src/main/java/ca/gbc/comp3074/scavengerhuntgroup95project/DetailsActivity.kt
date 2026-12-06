@@ -1,7 +1,9 @@
 package ca.gbc.comp3074.scavengerhuntgroup95project
 
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.CheckBox
 import android.widget.RatingBar
@@ -89,12 +91,14 @@ class DetailsActivity : AppCompatActivity() {
         val ratingBar = findViewById<RatingBar>(R.id.ratingBar)
         val chkDone = findViewById<CheckBox>(R.id.chkDone)
         val btnMap = findViewById<MaterialButton>(R.id.btnMap)
+        val btnDirections = findViewById<MaterialButton>(R.id.btnDirections)
 
         // Wait until the saved point is loaded.
         txtTask.text = ""
         ratingBar.isEnabled = false
         chkDone.isEnabled = false
         btnMap.isEnabled = false
+        btnDirections.isEnabled = false
 
         ratingBar.stepSize = 1f
         ratingBar.numStars = 5
@@ -113,6 +117,25 @@ class DetailsActivity : AppCompatActivity() {
 
             mapIntent.putExtra("point_id", pointId)
             startActivity(mapIntent)
+        }
+
+        // Directions from the current location to the point's address
+        btnDirections.setOnClickListener {
+            val point = viewModel.state.value.item?.point ?: return@setOnClickListener
+            val address = Uri.encode(point.address)
+
+            // Google Maps app if installed, otherwise the browser version
+            val appIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$address"))
+            val webIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$address")
+            )
+
+            try {
+                startActivity(appIntent)
+            } catch (e: ActivityNotFoundException) {
+                startActivity(webIntent)
+            }
         }
 
         viewModel.loadPoint(pointId)
@@ -139,6 +162,7 @@ class DetailsActivity : AppCompatActivity() {
                     ratingBar.isEnabled = canEdit
                     chkDone.isEnabled = canEdit
                     btnMap.isEnabled = item != null
+                    btnDirections.isEnabled = item != null
 
                     if (item != null) {
                         val point = item.point
