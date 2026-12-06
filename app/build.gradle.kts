@@ -61,3 +61,9 @@ dependencies {
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
+// Use local.defaults.properties when MAPS_API_KEY is not in local.properties,
+// so the project builds without the real key.
+secrets {
+    propertiesFileName = "local.properties"
+    defaultPropertiesFileName = "local.defaults.properties"
+}
